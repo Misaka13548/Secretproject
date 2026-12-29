@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#e9e2d5">
+  <meta name="description" content="只属于两个人的共享日程。写下你的安排，对方打开就能看到。">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>两个人的日程</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="stylesheet" href="./assets/app.css">
+  <script src="./config.js" defer></script>
+  <script src="./assets/app.js" defer></script>
+</head>
+<body>
+  <div class="page">
+    <div class="ambient ambient--mine" aria-hidden="true"></div>
+    <div class="ambient ambient--partner" aria-hidden="true"></div>
+
+    <div class="dashboard" id="dashboard">
+      <aside class="side-column" aria-label="连接与口令">
+        <section class="side-top" id="side-top"></section>
+        <section class="side-bottom" id="side-bottom" aria-hidden="true"></section>
+      </aside>
+
+      <main class="main-panel" id="main-panel" aria-label="日程">
+        <h1 class="sr-only">日程</h1>
+        <div class="calendar-topbar" id="calendar-topbar"></div>
+        <div class="calendar-content" id="calendar-content" role="tabpanel"></div>
+      </main>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <div class="noscript">这个页面需要启用 JavaScript 才能使用。</div>
+  </noscript>
+</body>
+</html>
