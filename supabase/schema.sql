@@ -1,4 +1,4 @@
--- 两个人的日程 · Supabase schema v1
+-- 双人日程 · Supabase schema v1
 --
 -- 使用方法：
 --   1. 在 Supabase Dashboard 的 SQL Editor 新建查询，粘贴本文件并 Run。

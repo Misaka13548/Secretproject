@@ -61,5 +61,5 @@ const server = createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   const displayHost = HOST === '0.0.0.0' ? 'localhost' : HOST;
-  console.log(`两个人的日程 · 本地预览：http://${displayHost}:${PORT}`);
+console.log(`双人日程 · 本地预览：http://${displayHost}:${PORT}`);
 });

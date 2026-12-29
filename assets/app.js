@@ -1245,7 +1245,7 @@
       <div class="side-brand">
         <span class="brand-mark" aria-hidden="true">${BRAND_MARK}</span>
         <div class="brand-copy">
-          <span class="brand-name">两个人的日程</span>
+          <span class="brand-name">双人日程</span>
           <span class="brand-tagline">只属于两个人的共享日程。</span>
         </div>
       </div>`;
@@ -1345,7 +1345,7 @@
       <div class="side-note">
         <p class="side-note-title">两台设备已经接上</p>
         <p class="side-note-text">口令只使用一次，现在已经失效。</p>
-        <p class="side-note-text">右上角可以在我的日程和 TA 的日程之间切换。</p>
+      <p class="side-note-text">右上角可以在我的日程和对方日程之间切换。</p>
       </div>`;
   }
 
@@ -1361,15 +1361,15 @@
 
   function updateDocumentTitle() {
     if (!state.booted) {
-      document.title = '两个人的日程';
+      document.title = '双人日程';
       return;
     }
     if (state.screen === 'app') {
-      document.title = `${state.view === VIEW_PARTNER ? 'TA 的日程' : '我的日程'} · 两个人的日程`;
+      document.title = `${state.view === VIEW_PARTNER ? '对方日程' : '我的日程'} · 双人日程`;
     } else if (state.screen === 'invite') {
-      document.title = '等待加入 · 两个人的日程';
+      document.title = '等待加入 · 双人日程';
     } else {
-      document.title = '两个人的日程';
+      document.title = '双人日程';
     }
   }
 
@@ -1380,8 +1380,8 @@
 
   function renderCalendarTopbar() {
     const partner = state.view === VIEW_PARTNER;
-    const personLabel = partner ? 'TA 的日程' : '我的日程';
-    const switchLabel = partner ? '切换到我的日程' : '切换到 TA 的日程';
+    const personLabel = partner ? '对方日程' : '我的日程';
+    const switchLabel = partner ? '切换到我的日程' : '切换到对方日程';
     const addLabel = `添加${EVENT_LEVEL_TEXT[state.calendarView] || EVENT_LEVEL_TEXT.day}日程`;
     return `
       <div class="calendar-controls">
@@ -1400,7 +1400,7 @@
   }
 
   function renderDaySchedule() {
-    const personLabel = state.view === VIEW_PARTNER ? 'TA 的日程' : '我的日程';
+    const personLabel = state.view === VIEW_PARTNER ? '对方日程' : '我的日程';
     return `
       <div class="day-schedule" aria-label="${personLabel}，日视图，从 0:00 到 24:00">
         ${Array.from({ length: 24 }, (_, hour) => `
@@ -1416,7 +1416,7 @@
   }
 
   function renderWeekSchedule() {
-    const personLabel = state.view === VIEW_PARTNER ? 'TA 的日程' : '我的日程';
+    const personLabel = state.view === VIEW_PARTNER ? '对方日程' : '我的日程';
     const hours = Array.from({ length: 24 }, (_, hour) => hour);
     return `
       <div class="week-scroll">
@@ -1472,7 +1472,7 @@
   }
 
   function renderMonthDetail(year, monthIndex) {
-    const personLabel = state.view === VIEW_PARTNER ? 'TA 的日程' : '我的日程';
+    const personLabel = state.view === VIEW_PARTNER ? '对方日程' : '我的日程';
     return `
       <div class="month-detail" aria-label="${personLabel}，月视图，${year}年${monthIndex + 1}月">
         <div class="month-detail-head">
@@ -1486,7 +1486,7 @@
   }
 
   function renderMonthSchedule() {
-    const personLabel = state.view === VIEW_PARTNER ? 'TA 的日程' : '我的日程';
+    const personLabel = state.view === VIEW_PARTNER ? '对方日程' : '我的日程';
     const year = new Date().getFullYear();
     return `
       <div class="months-view" aria-label="${personLabel}，月视图，${year}年">
@@ -2332,7 +2332,7 @@
           <section class="settings-panel" aria-labelledby="appearance-setting-title">
             <p class="settings-eyebrow">选项 1</p>
             <h3 class="settings-title" id="appearance-setting-title">主题与外观</h3>
-            <p class="settings-description">调整界面主色和明暗模式。默认是绿色、浅色界面；查看 TA 的日程时仍使用珊瑚色作区分。</p>
+            <p class="settings-description">调整界面主色和明暗模式。默认是绿色、浅色界面；查看对方日程时仍使用珊瑚色作区分。</p>
             <div class="settings-group">
               <h4 class="settings-group-title">主题色</h4>
               <div class="settings-fields">
