@@ -21,6 +21,34 @@
   const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   const WEEK_ORDER = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   const EVENT_LEVEL_TEXT = { day: '日级', week: '周级', month: '月级' };
+  const THEME_STORAGE_KEY = 'twoschedule.theme.v1';
+  const DEFAULT_THEME_COLOR = '#2F6B55';
+  const THEME_PRESETS = [
+    { name: '默认绿', color: '#2F6B55' },
+    { name: '松石绿', color: '#0F766E' },
+    { name: '海蓝', color: '#2563A6' },
+    { name: '靛蓝', color: '#4F46A5' },
+    { name: '紫罗兰', color: '#7A4FB0' },
+    { name: '莓红', color: '#A33F67' },
+    { name: '陶土橙', color: '#B45A2A' },
+    { name: '胡桃棕', color: '#7A5438' },
+    { name: '石墨', color: '#475569' },
+  ];
+  const THEME_CSS_PROPERTIES = [
+    '--mine',
+    '--mine-strong',
+    '--mine-soft',
+    '--theme-accent-hover',
+    '--theme-border',
+    '--theme-glow',
+    '--theme-glow-soft',
+    '--theme-glow-strong',
+    '--theme-selection',
+    '--theme-soft-hover',
+    '--theme-bg-tint',
+    '--theme-ambient',
+    '--theme-on-accent',
+  ];
 
   const ERROR_TEXT = {
     INVALID_CODE: '口令不正确，请再检查一下',
@@ -60,6 +88,7 @@
     external: '<svg class="icon icon--small" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5"/><path d="M10 14 19 5"/><path d="M19 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4"/></svg>',
     swap: '<svg class="icon icon--small" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
     back: '<svg class="icon icon--small" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg>',
+    settings: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
   };
 
   const BRAND_MARK = '<svg viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="11" fill="#2F6B55"/><circle cx="12.5" cy="16" r="6" stroke="#FBF8F1" stroke-width="1.8"/><circle cx="19.5" cy="16" r="6" stroke="#FBF8F1" stroke-width="1.8" stroke-opacity=".72"/><circle cx="16" cy="16" r="1.4" fill="#E7B96B"/></svg>';
@@ -90,6 +119,7 @@
   };
 
   let modalContext = null;
+  let settingsContext = null;
   let lastFocusRefresh = 0;
   let monthOverviewScrollTop = 0;
 
@@ -297,6 +327,174 @@
 
   function normalizeEventLevel(value) {
     return value === 'week' || value === 'month' ? value : 'day';
+  }
+
+  function normalizeHexColor(value) {
+    if (typeof value !== 'string') return null;
+    let raw = value.trim();
+    if (raw.startsWith('#')) raw = raw.slice(1);
+    if (/^[0-9a-fA-F]{3}$/.test(raw)) {
+      raw = raw.split('').map((character) => character + character).join('');
+    }
+    if (!/^[0-9a-fA-F]{6}$/.test(raw)) return null;
+    return `#${raw.toUpperCase()}`;
+  }
+
+  function hexToRgb(hex) {
+    const normalized = normalizeHexColor(hex);
+    if (!normalized) return null;
+    const value = Number.parseInt(normalized.slice(1), 16);
+    return {
+      r: (value >> 16) & 255,
+      g: (value >> 8) & 255,
+      b: value & 255,
+    };
+  }
+
+  function rgbToHex({ r, g, b }) {
+    const channel = (value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0');
+    return `#${channel(r)}${channel(g)}${channel(b)}`.toUpperCase();
+  }
+
+  function rgbToHsl({ r, g, b }) {
+    const red = r / 255;
+    const green = g / 255;
+    const blue = b / 255;
+    const max = Math.max(red, green, blue);
+    const min = Math.min(red, green, blue);
+    const l = (max + min) / 2;
+    const delta = max - min;
+    if (!delta) return { h: 0, s: 0, l };
+    const s = l > 0.5 ? delta / (2 - max - min) : delta / (max + min);
+    let h;
+    if (max === red) h = (green - blue) / delta + (green < blue ? 6 : 0);
+    else if (max === green) h = (blue - red) / delta + 2;
+    else h = (red - green) / delta + 4;
+    return { h: h * 60, s, l };
+  }
+
+  function hslToRgb(h, s, l) {
+    const hue = ((h % 360) + 360) % 360;
+    const chroma = (1 - Math.abs(2 * l - 1)) * s;
+    const x = chroma * (1 - Math.abs((hue / 60) % 2 - 1));
+    const m = l - chroma / 2;
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    if (hue < 60) {
+      r = chroma;
+      g = x;
+    } else if (hue < 120) {
+      r = x;
+      g = chroma;
+    } else if (hue < 180) {
+      g = chroma;
+      b = x;
+    } else if (hue < 240) {
+      g = x;
+      b = chroma;
+    } else if (hue < 300) {
+      r = x;
+      b = chroma;
+    } else {
+      r = chroma;
+      b = x;
+    }
+    return { r: (r + m) * 255, g: (g + m) * 255, b: (b + m) * 255 };
+  }
+
+  function relativeLuminance({ r, g, b }) {
+    const channels = [r, g, b].map((value) => {
+      const normalized = value / 255;
+      return normalized <= 0.03928 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  }
+
+  function contrastRatio(a, b) {
+    const first = relativeLuminance(a);
+    const second = relativeLuminance(b);
+    const lighter = Math.max(first, second);
+    const darker = Math.min(first, second);
+    return (lighter + 0.05) / (darker + 0.05);
+  }
+
+  function buildThemePalette(hex) {
+    const normalized = normalizeHexColor(hex);
+    if (!normalized) return null;
+    const rgb = hexToRgb(normalized);
+    const { h, s, l } = rgbToHsl(rgb);
+    const soft = hslToRgb(h, s * 0.6, 0.93);
+    const softHover = hslToRgb(h, s * 0.65, 0.88);
+    let strongLightness = Math.max(0.12, l * 0.78);
+    let strong = hslToRgb(h, s, strongLightness);
+    while (contrastRatio(strong, { r: 255, g: 255, b: 255 }) < 4.5 && strongLightness > 0.08) {
+      strongLightness = Math.max(0.08, strongLightness - 0.02);
+      strong = hslToRgb(h, s, strongLightness);
+    }
+    const backgroundTint = hslToRgb(h, s * 0.55, 0.88);
+    const ambient = hslToRgb(h, s * 0.55, 0.82);
+    const white = { r: 255, g: 255, b: 255 };
+    const ink = { r: 30, g: 43, b: 37 };
+    const onAccent = contrastRatio(rgb, white) >= contrastRatio(rgb, ink) ? '#FFFFFF' : '#1E2B25';
+    const accentHover = onAccent === '#FFFFFF'
+      ? strong
+      : hslToRgb(h, s, Math.max(0.32, l - 0.08));
+    return {
+      '--mine': normalized,
+      '--mine-strong': rgbToHex(strong),
+      '--mine-soft': rgbToHex(soft),
+      '--theme-accent-hover': rgbToHex(accentHover),
+      '--theme-border': `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.34)`,
+      '--theme-glow': `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.12)`,
+      '--theme-glow-soft': `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.16)`,
+      '--theme-glow-strong': `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.22)`,
+      '--theme-selection': `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.18)`,
+      '--theme-soft-hover': rgbToHex(softHover),
+      '--theme-bg-tint': rgbToHex(backgroundTint),
+      '--theme-ambient': rgbToHex(ambient),
+      '--theme-on-accent': onAccent,
+    };
+  }
+
+  function applyThemeColor(hex) {
+    const normalized = normalizeHexColor(hex);
+    if (!normalized) return false;
+    const rootStyle = document.documentElement.style;
+    if (normalized === DEFAULT_THEME_COLOR) {
+      THEME_CSS_PROPERTIES.forEach((property) => rootStyle.removeProperty(property));
+      return true;
+    }
+    const palette = buildThemePalette(normalized);
+    if (!palette) return false;
+    THEME_CSS_PROPERTIES.forEach((property) => {
+      rootStyle.setProperty(property, palette[property]);
+    });
+    return true;
+  }
+
+  function readStoredThemeColor() {
+    try {
+      return normalizeHexColor(window.localStorage.getItem(THEME_STORAGE_KEY)) || DEFAULT_THEME_COLOR;
+    } catch {
+      return DEFAULT_THEME_COLOR;
+    }
+  }
+
+  function writeStoredThemeColor(hex) {
+    const normalized = normalizeHexColor(hex);
+    if (!normalized) return false;
+    try {
+      if (normalized === DEFAULT_THEME_COLOR) window.localStorage.removeItem(THEME_STORAGE_KEY);
+      else window.localStorage.setItem(THEME_STORAGE_KEY, normalized);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function applyStoredThemeColor() {
+    applyThemeColor(readStoredThemeColor());
   }
 
   async function copyText(text) {
@@ -1092,6 +1290,7 @@
           ${renderCalendarTab('month', '月')}
         </div>
         <button class="calendar-add" type="button" data-action="add-calendar-event" aria-label="${addLabel}" title="${addLabel}">${SVGS.plus}</button>
+        <button class="calendar-settings" type="button" data-action="open-settings" aria-label="设置" title="设置" aria-haspopup="dialog">${SVGS.settings}</button>
       </div>
       <button class="person-switch" type="button" data-action="toggle-person" aria-label="${switchLabel}" title="${switchLabel}">
         <span class="person-switch-label">${personLabel}</span>
@@ -1421,6 +1620,7 @@
 
   function showLanding() {
     closeEventModal({ force: true });
+    closeSettingsModal();
     stopAllSync();
     state.screen = 'landing';
     state.pair = null;
@@ -1433,6 +1633,7 @@
 
   function showInvite(pair) {
     closeEventModal({ force: true });
+    closeSettingsModal();
     stopAllSync();
     state.screen = 'invite';
     state.pair = pair;
@@ -1447,6 +1648,7 @@
 
   async function openApp(pair) {
     closeEventModal({ force: true });
+    closeSettingsModal();
     stopAllSync();
     state.screen = 'app';
     state.pair = pair;
@@ -1484,6 +1686,7 @@
   }
 
   async function boot() {
+    applyStoredThemeColor();
     stopAllSync();
     state.booted = false;
     state.bootError = '';
@@ -1774,7 +1977,7 @@
   // ---------------------------------------------------------------------------
 
   function openEventModal(event = null, options = {}) {
-    if (modalContext) return;
+    if (modalContext || settingsContext) return;
     if (state.screen !== 'app' || !state.pair) return;
     const isEdit = Boolean(event);
     if (isEdit && (state.view !== VIEW_MINE || event.ownerId !== state.userId)) {
@@ -1974,6 +2177,191 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Settings modal
+  // ---------------------------------------------------------------------------
+
+  function renderThemePresets(color) {
+    return THEME_PRESETS.map((preset) => {
+      const active = preset.color === color;
+      return `<button class="theme-swatch${active ? ' is-active' : ''}" type="button" data-action="theme-preset" data-theme-color="${preset.color}" style="--swatch:${preset.color}" aria-label="使用${preset.name} ${preset.color}" aria-pressed="${active ? 'true' : 'false'}" title="${preset.name} ${preset.color}"></button>`;
+    }).join('');
+  }
+
+  function renderSettingsModal() {
+    if (!settingsContext) return '';
+    const color = settingsContext.currentColor;
+    return `
+      <div class="modal-backdrop" data-action="close-settings"></div>
+      <section class="modal-sheet settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+        <div class="modal-grab" aria-hidden="true"></div>
+        <div class="modal-head">
+          <h2 id="settings-modal-title">设置</h2>
+          <button class="modal-close" type="button" data-action="close-settings" aria-label="关闭设置">${SVGS.close}</button>
+        </div>
+        <div class="settings-layout">
+          <nav class="settings-nav" aria-label="设置选项">
+            <div class="settings-nav-caption">设置选项</div>
+            <div class="settings-nav-item is-active" aria-current="page">
+              <span class="settings-nav-index">1</span>
+              <span class="settings-nav-label">主题色</span>
+            </div>
+          </nav>
+          <section class="settings-panel" aria-labelledby="theme-setting-title">
+            <p class="settings-eyebrow">选项 1</p>
+            <h3 class="settings-title" id="theme-setting-title">主题色</h3>
+            <p class="settings-description">调整界面主色，默认是绿色。查看 TA 的日程时仍使用珊瑚色作区分。</p>
+            <div class="settings-fields">
+              <div class="settings-field">
+                <label class="settings-label" for="theme-color-input">调色盘</label>
+                <div class="theme-picker-row">
+                  <input class="theme-color-input" id="theme-color-input" name="theme-color" type="color" value="${color.toLowerCase()}" autocomplete="off">
+                  <div class="theme-picker-meta">
+                    <strong id="theme-color-code">${color}</strong>
+                    <span>点击色块打开颜色选择器</span>
+                  </div>
+                </div>
+              </div>
+              <div class="settings-field">
+                <label class="settings-label" for="theme-hex-input">16 进制颜色码</label>
+                <input class="settings-input" id="theme-hex-input" name="theme-hex" type="text" value="${color}" maxlength="7" placeholder="#2F6B55" autocomplete="off" autocapitalize="characters" spellcheck="false">
+                <span class="settings-hint">例如 #2F6B55，也可以省略 #</span>
+              </div>
+            </div>
+            <p class="settings-error" id="theme-error" role="alert" aria-live="polite"></p>
+            <div class="settings-presets">
+              <div class="settings-label">常用颜色</div>
+              <div class="theme-swatches">
+                ${renderThemePresets(color)}
+              </div>
+            </div>
+            <p class="settings-note">修改颜色会实时预览；点击“保存”后，主题色会在下次打开页面时继续生效。</p>
+            <div class="settings-actions">
+              <button class="settings-reset" type="button" data-action="theme-reset">恢复默认</button>
+              <span class="spacer"></span>
+              <button class="btn btn--secondary" type="button" data-action="close-settings">取消</button>
+              <button class="btn btn--primary" type="button" data-action="theme-save">保存</button>
+            </div>
+          </section>
+        </div>
+      </section>`;
+  }
+
+  function openSettingsModal() {
+    if (modalContext || settingsContext) return;
+    const color = readStoredThemeColor();
+    const previousFocus = document.activeElement;
+    settingsContext = {
+      previousFocus,
+      initialColor: color,
+      currentColor: color,
+    };
+    els.modalRoot.innerHTML = renderSettingsModal();
+    document.body.classList.add('modal-open');
+    els.dashboard.setAttribute('inert', '');
+    const colorInput = document.getElementById('theme-color-input');
+    if (colorInput) colorInput.focus({ preventScroll: true });
+  }
+
+  function closeSettingsModal({ revert = true } = {}) {
+    if (!settingsContext) return;
+    const context = settingsContext;
+    if (revert) applyThemeColor(context.initialColor);
+    settingsContext = null;
+    els.modalRoot.innerHTML = '';
+    document.body.classList.remove('modal-open');
+    els.dashboard.removeAttribute('inert');
+    if (context.previousFocus && typeof context.previousFocus.focus === 'function' && context.previousFocus.isConnected) {
+      context.previousFocus.focus({ preventScroll: true });
+    }
+  }
+
+  function setThemeInputError(message) {
+    const errorElement = document.getElementById('theme-error');
+    if (errorElement) errorElement.textContent = message;
+    const hexInput = document.getElementById('theme-hex-input');
+    if (hexInput) {
+      if (message) hexInput.setAttribute('aria-invalid', 'true');
+      else hexInput.removeAttribute('aria-invalid');
+    }
+  }
+
+  function syncThemeControls(color, { syncHex = true } = {}) {
+    const colorInput = document.getElementById('theme-color-input');
+    if (colorInput) colorInput.value = color.toLowerCase();
+    if (syncHex) {
+      const hexInput = document.getElementById('theme-hex-input');
+      if (hexInput) hexInput.value = color;
+    }
+    const colorCode = document.getElementById('theme-color-code');
+    if (colorCode) colorCode.textContent = color;
+    document.querySelectorAll('.theme-swatch').forEach((swatch) => {
+      const active = normalizeHexColor(swatch.dataset.themeColor) === color;
+      swatch.classList.toggle('is-active', active);
+      swatch.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function previewThemeColor(color, { syncHex = true } = {}) {
+    if (!settingsContext) return false;
+    const normalized = normalizeHexColor(color);
+    if (!normalized) return false;
+    settingsContext.currentColor = normalized;
+    applyThemeColor(normalized);
+    syncThemeControls(normalized, { syncHex });
+    setThemeInputError('');
+    return true;
+  }
+
+  function handleThemePickerInput(value) {
+    if (!settingsContext) return;
+    const normalized = normalizeHexColor(value);
+    if (normalized) previewThemeColor(normalized, { syncHex: true });
+  }
+
+  function handleThemeHexInput(value) {
+    if (!settingsContext) return;
+    const normalized = normalizeHexColor(value);
+    if (!normalized) {
+      setThemeInputError('请输入有效的 16 进制颜色码，例如 #2F6B55。');
+      return;
+    }
+    previewThemeColor(normalized, { syncHex: false });
+  }
+
+  function handleDocumentChange(event) {
+    if (!event.target) return;
+    if (event.target.id === 'theme-color-input') {
+      handleThemePickerInput(event.target.value);
+    } else if (event.target.id === 'theme-hex-input' && settingsContext) {
+      const normalized = normalizeHexColor(event.target.value);
+      if (normalized) syncThemeControls(normalized, { syncHex: true });
+    }
+  }
+
+  function saveThemeSettings() {
+    if (!settingsContext) return;
+    const hexInput = document.getElementById('theme-hex-input');
+    const normalized = normalizeHexColor(hexInput ? hexInput.value : settingsContext.currentColor);
+    if (!normalized) {
+      setThemeInputError('请输入有效的 16 进制颜色码，例如 #2F6B55。');
+      if (hexInput) {
+        hexInput.focus();
+        hexInput.select();
+      }
+      return;
+    }
+    if (!writeStoredThemeColor(normalized)) {
+      setThemeInputError('无法保存主题色：浏览器禁止了本地存储。');
+      return;
+    }
+    settingsContext.currentColor = normalized;
+    settingsContext.initialColor = normalized;
+    applyThemeColor(normalized);
+    closeSettingsModal({ revert: false });
+    showToast('主题色已保存');
+  }
+
+  // ---------------------------------------------------------------------------
   // Global event handling
   // ---------------------------------------------------------------------------
 
@@ -2003,6 +2391,21 @@
         break;
       case 'toggle-person':
         togglePersonView();
+        break;
+      case 'open-settings':
+        openSettingsModal();
+        break;
+      case 'close-settings':
+        closeSettingsModal();
+        break;
+      case 'theme-preset':
+        previewThemeColor(target.dataset.themeColor, { syncHex: true });
+        break;
+      case 'theme-reset':
+        previewThemeColor(DEFAULT_THEME_COLOR, { syncHex: true });
+        break;
+      case 'theme-save':
+        saveThemeSettings();
         break;
       case 'add-calendar-event':
         openCalendarAdd();
@@ -2052,17 +2455,27 @@
   }
 
   function handleDocumentInput(event) {
-    if (event.target && event.target.id === 'invite-input') {
+    if (!event.target) return;
+    if (event.target.id === 'theme-color-input') {
+      handleThemePickerInput(event.target.value);
+      return;
+    }
+    if (event.target.id === 'theme-hex-input') {
+      handleThemeHexInput(event.target.value);
+      return;
+    }
+    if (event.target.id === 'invite-input') {
       state.joinCode = event.target.value;
       if (state.joinError) setJoinError('');
     }
   }
 
   function handleDocumentKeydown(event) {
-    if (!modalContext) return;
+    if (!modalContext && !settingsContext) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      closeEventModal();
+      if (modalContext) closeEventModal();
+      else closeSettingsModal();
       return;
     }
     if (event.key !== 'Tab') return;
@@ -2085,6 +2498,10 @@
   }
 
   function handleStorageEvent(event) {
+    if (event.key === THEME_STORAGE_KEY) {
+      if (!settingsContext) applyStoredThemeColor();
+      return;
+    }
     if (event.key !== DEMO_DB_KEY) return;
     if (!state.booted || state.mode !== 'demo') return;
     handleDemoExternalChange();
@@ -2100,6 +2517,7 @@
   document.addEventListener('click', handleDocumentClick);
   document.addEventListener('submit', handleDocumentSubmit);
   document.addEventListener('input', handleDocumentInput);
+  document.addEventListener('change', handleDocumentChange);
   document.addEventListener('keydown', handleDocumentKeydown);
   window.addEventListener('storage', handleStorageEvent);
   window.addEventListener('focus', refreshOnReturn);
