@@ -22,7 +22,10 @@
   const WEEK_ORDER = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   const EVENT_LEVEL_TEXT = { day: '日级', week: '周级', month: '月级' };
   const THEME_STORAGE_KEY = 'twoschedule.theme.v1';
+  const DARK_MODE_STORAGE_KEY = 'twoschedule.darkMode.v1';
   const DEFAULT_THEME_COLOR = '#2F6B55';
+  const LIGHT_BROWSER_CHROME = '#e9e2d5';
+  const DARK_BROWSER_CHROME = '#0f1411';
   const THEME_PRESETS = [
     { name: '默认绿', color: '#2F6B55' },
     { name: '松石绿', color: '#0F766E' },
@@ -419,11 +422,50 @@
     return (lighter + 0.05) / (darker + 0.05);
   }
 
-  function buildThemePalette(hex) {
+  function buildThemePalette(hex, { dark = false } = {}) {
     const normalized = normalizeHexColor(hex);
     if (!normalized) return null;
     const rgb = hexToRgb(normalized);
     const { h, s, l } = rgbToHsl(rgb);
+    const white = { r: 255, g: 255, b: 255 };
+    const ink = { r: 30, g: 43, b: 37 };
+    const onAccent = contrastRatio(rgb, white) >= contrastRatio(rgb, ink) ? '#FFFFFF' : '#1E2B25';
+
+    if (dark) {
+      const darkPanel = { r: 24, g: 31, b: 27 };
+      const soft = hslToRgb(h, Math.min(0.5, s * 0.7), 0.18);
+      const softHover = hslToRgb(h, Math.min(0.5, s * 0.75), 0.25);
+      let strongLightness = Math.max(l, 0.5);
+      let strong = hslToRgb(h, Math.min(0.75, s), strongLightness);
+      while (
+        (contrastRatio(strong, darkPanel) < 4.5 || contrastRatio(strong, soft) < 4.5) &&
+        strongLightness < 0.96
+      ) {
+        strongLightness = Math.min(0.96, strongLightness + 0.01);
+        strong = hslToRgb(h, Math.min(0.75, s), strongLightness);
+      }
+      const backgroundTint = hslToRgb(h, s * 0.55, 0.18);
+      const ambient = hslToRgb(h, s * 0.55, 0.24);
+      const accentHover = onAccent === '#FFFFFF'
+        ? hslToRgb(h, s, Math.max(0.08, l - 0.06))
+        : hslToRgb(h, s, Math.min(0.95, l + 0.06));
+      return {
+        '--mine': normalized,
+        '--mine-strong': rgbToHex(strong),
+        '--mine-soft': rgbToHex(soft),
+        '--theme-accent-hover': rgbToHex(accentHover),
+        '--theme-border': `rgba(${Math.round(strong.r)}, ${Math.round(strong.g)}, ${Math.round(strong.b)}, 0.42)`,
+        '--theme-glow': `rgba(${Math.round(strong.r)}, ${Math.round(strong.g)}, ${Math.round(strong.b)}, 0.18)`,
+        '--theme-glow-soft': `rgba(${Math.round(strong.r)}, ${Math.round(strong.g)}, ${Math.round(strong.b)}, 0.22)`,
+        '--theme-glow-strong': `rgba(${Math.round(strong.r)}, ${Math.round(strong.g)}, ${Math.round(strong.b)}, 0.28)`,
+        '--theme-selection': `rgba(${Math.round(strong.r)}, ${Math.round(strong.g)}, ${Math.round(strong.b)}, 0.3)`,
+        '--theme-soft-hover': rgbToHex(softHover),
+        '--theme-bg-tint': rgbToHex(backgroundTint),
+        '--theme-ambient': rgbToHex(ambient),
+        '--theme-on-accent': onAccent,
+      };
+    }
+
     const soft = hslToRgb(h, s * 0.6, 0.93);
     const softHover = hslToRgb(h, s * 0.65, 0.88);
     let strongLightness = Math.max(0.12, l * 0.78);
@@ -434,9 +476,6 @@
     }
     const backgroundTint = hslToRgb(h, s * 0.55, 0.88);
     const ambient = hslToRgb(h, s * 0.55, 0.82);
-    const white = { r: 255, g: 255, b: 255 };
-    const ink = { r: 30, g: 43, b: 37 };
-    const onAccent = contrastRatio(rgb, white) >= contrastRatio(rgb, ink) ? '#FFFFFF' : '#1E2B25';
     const accentHover = onAccent === '#FFFFFF'
       ? strong
       : hslToRgb(h, s, Math.max(0.32, l - 0.08));
@@ -465,7 +504,7 @@
       THEME_CSS_PROPERTIES.forEach((property) => rootStyle.removeProperty(property));
       return true;
     }
-    const palette = buildThemePalette(normalized);
+    const palette = buildThemePalette(normalized, { dark: isDarkModeEnabled() });
     if (!palette) return false;
     THEME_CSS_PROPERTIES.forEach((property) => {
       rootStyle.setProperty(property, palette[property]);
@@ -495,6 +534,44 @@
 
   function applyStoredThemeColor() {
     applyThemeColor(readStoredThemeColor());
+  }
+
+  function isDarkModeEnabled() {
+    return document.documentElement.dataset.theme === 'dark';
+  }
+
+  function setDarkModeAttribute(enabled) {
+    if (enabled) document.documentElement.dataset.theme = 'dark';
+    else delete document.documentElement.dataset.theme;
+    const browserChrome = document.querySelector('meta[name="theme-color"]');
+    if (browserChrome) browserChrome.setAttribute('content', enabled ? DARK_BROWSER_CHROME : LIGHT_BROWSER_CHROME);
+  }
+
+  function readStoredDarkMode() {
+    try {
+      return window.localStorage.getItem(DARK_MODE_STORAGE_KEY) === 'dark';
+    } catch {
+      return false;
+    }
+  }
+
+  function writeStoredDarkMode(enabled) {
+    try {
+      if (enabled) window.localStorage.setItem(DARK_MODE_STORAGE_KEY, 'dark');
+      else window.localStorage.removeItem(DARK_MODE_STORAGE_KEY);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function applyStoredDarkMode() {
+    setDarkModeAttribute(readStoredDarkMode());
+  }
+
+  function applyStoredAppearance() {
+    applyStoredDarkMode();
+    applyStoredThemeColor();
   }
 
   async function copyText(text) {
@@ -1686,7 +1763,7 @@
   }
 
   async function boot() {
-    applyStoredThemeColor();
+    applyStoredAppearance();
     stopAllSync();
     state.booted = false;
     state.bootError = '';
@@ -2190,6 +2267,7 @@
   function renderSettingsModal() {
     if (!settingsContext) return '';
     const color = settingsContext.currentColor;
+    const dark = settingsContext.currentDarkMode;
     return `
       <div class="modal-backdrop" data-action="close-settings"></div>
       <section class="modal-sheet settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
@@ -2203,40 +2281,56 @@
             <div class="settings-nav-caption">设置选项</div>
             <div class="settings-nav-item is-active" aria-current="page">
               <span class="settings-nav-index">1</span>
-              <span class="settings-nav-label">主题色</span>
+              <span class="settings-nav-label">主题与外观</span>
             </div>
           </nav>
-          <section class="settings-panel" aria-labelledby="theme-setting-title">
+          <section class="settings-panel" aria-labelledby="appearance-setting-title">
             <p class="settings-eyebrow">选项 1</p>
-            <h3 class="settings-title" id="theme-setting-title">主题色</h3>
-            <p class="settings-description">调整界面主色，默认是绿色。查看 TA 的日程时仍使用珊瑚色作区分。</p>
-            <div class="settings-fields">
-              <div class="settings-field">
-                <label class="settings-label" for="theme-color-input">调色盘</label>
-                <div class="theme-picker-row">
-                  <input class="theme-color-input" id="theme-color-input" name="theme-color" type="color" value="${color.toLowerCase()}" autocomplete="off">
-                  <div class="theme-picker-meta">
-                    <strong id="theme-color-code">${color}</strong>
-                    <span>点击色块打开颜色选择器</span>
+            <h3 class="settings-title" id="appearance-setting-title">主题与外观</h3>
+            <p class="settings-description">调整界面主色和明暗模式。默认是绿色、浅色界面；查看 TA 的日程时仍使用珊瑚色作区分。</p>
+            <div class="settings-group">
+              <h4 class="settings-group-title">主题色</h4>
+              <div class="settings-fields">
+                <div class="settings-field">
+                  <label class="settings-label" for="theme-color-input">调色盘</label>
+                  <div class="theme-picker-row">
+                    <input class="theme-color-input" id="theme-color-input" name="theme-color" type="color" value="${color.toLowerCase()}" autocomplete="off">
+                    <div class="theme-picker-meta">
+                      <strong id="theme-color-code">${color}</strong>
+                      <span>点击色块打开颜色选择器</span>
+                    </div>
                   </div>
                 </div>
+                <div class="settings-field">
+                  <label class="settings-label" for="theme-hex-input">16 进制颜色码</label>
+                  <input class="settings-input" id="theme-hex-input" name="theme-hex" type="text" value="${color}" maxlength="7" placeholder="#2F6B55" autocomplete="off" autocapitalize="characters" spellcheck="false">
+                  <span class="settings-hint">例如 #2F6B55，也可以省略 #</span>
+                </div>
               </div>
-              <div class="settings-field">
-                <label class="settings-label" for="theme-hex-input">16 进制颜色码</label>
-                <input class="settings-input" id="theme-hex-input" name="theme-hex" type="text" value="${color}" maxlength="7" placeholder="#2F6B55" autocomplete="off" autocapitalize="characters" spellcheck="false">
-                <span class="settings-hint">例如 #2F6B55，也可以省略 #</span>
+              <p class="settings-error" id="theme-error" role="alert" aria-live="polite"></p>
+              <div class="settings-presets">
+                <div class="settings-label">常用颜色</div>
+                <div class="theme-swatches">
+                  ${renderThemePresets(color)}
+                </div>
               </div>
             </div>
-            <p class="settings-error" id="theme-error" role="alert" aria-live="polite"></p>
-            <div class="settings-presets">
-              <div class="settings-label">常用颜色</div>
-              <div class="theme-swatches">
-                ${renderThemePresets(color)}
+            <div class="settings-divider" aria-hidden="true"></div>
+            <div class="settings-group">
+              <div class="settings-mode-row">
+                <div class="settings-mode-copy">
+                  <h4 class="settings-group-title">暗黑模式</h4>
+                  <p class="settings-hint" id="dark-mode-hint">关闭时使用浅色界面；开启后使用深色背景和浅色文字。</p>
+                </div>
+                <div class="mode-control">
+                  <span class="mode-state" id="dark-mode-state">${dark ? '已开启' : '已关闭'}</span>
+                  <button class="mode-switch" type="button" role="switch" aria-checked="${dark ? 'true' : 'false'}" aria-label="暗黑模式" aria-describedby="dark-mode-hint" data-action="toggle-dark-mode"><span class="mode-switch-thumb" aria-hidden="true"></span></button>
+                </div>
               </div>
             </div>
-            <p class="settings-note">修改颜色会实时预览；点击“保存”后，主题色会在下次打开页面时继续生效。</p>
+            <p class="settings-note">修改主题色或暗黑模式会实时预览；点击“保存”后，这些外观设置会在下次打开页面时继续生效。</p>
             <div class="settings-actions">
-              <button class="settings-reset" type="button" data-action="theme-reset">恢复默认</button>
+              <button class="settings-reset" type="button" data-action="theme-reset">恢复默认外观</button>
               <span class="spacer"></span>
               <button class="btn btn--secondary" type="button" data-action="close-settings">取消</button>
               <button class="btn btn--primary" type="button" data-action="theme-save">保存</button>
@@ -2249,11 +2343,14 @@
   function openSettingsModal() {
     if (modalContext || settingsContext) return;
     const color = readStoredThemeColor();
+    const dark = isDarkModeEnabled();
     const previousFocus = document.activeElement;
     settingsContext = {
       previousFocus,
       initialColor: color,
       currentColor: color,
+      initialDarkMode: dark,
+      currentDarkMode: dark,
     };
     els.modalRoot.innerHTML = renderSettingsModal();
     document.body.classList.add('modal-open');
@@ -2265,7 +2362,10 @@
   function closeSettingsModal({ revert = true } = {}) {
     if (!settingsContext) return;
     const context = settingsContext;
-    if (revert) applyThemeColor(context.initialColor);
+    if (revert) {
+      setDarkModeAttribute(context.initialDarkMode);
+      applyThemeColor(context.initialColor);
+    }
     settingsContext = null;
     els.modalRoot.innerHTML = '';
     document.body.classList.remove('modal-open');
@@ -2299,6 +2399,33 @@
       swatch.classList.toggle('is-active', active);
       swatch.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+  }
+
+  function syncDarkModeControl(dark) {
+    const toggle = document.querySelector('.mode-switch');
+    if (toggle) toggle.setAttribute('aria-checked', dark ? 'true' : 'false');
+    const stateLabel = document.getElementById('dark-mode-state');
+    if (stateLabel) stateLabel.textContent = dark ? '已开启' : '已关闭';
+  }
+
+  function toggleDarkModePreview() {
+    if (!settingsContext) return;
+    const dark = !settingsContext.currentDarkMode;
+    settingsContext.currentDarkMode = dark;
+    setDarkModeAttribute(dark);
+    applyThemeColor(settingsContext.currentColor);
+    syncDarkModeControl(dark);
+  }
+
+  function resetAppearancePreview() {
+    if (!settingsContext) return;
+    settingsContext.currentColor = DEFAULT_THEME_COLOR;
+    settingsContext.currentDarkMode = false;
+    setDarkModeAttribute(false);
+    applyThemeColor(DEFAULT_THEME_COLOR);
+    syncThemeControls(DEFAULT_THEME_COLOR, { syncHex: true });
+    syncDarkModeControl(false);
+    setThemeInputError('');
   }
 
   function previewThemeColor(color, { syncHex = true } = {}) {
@@ -2338,7 +2465,7 @@
     }
   }
 
-  function saveThemeSettings() {
+  function saveAppearanceSettings() {
     if (!settingsContext) return;
     const hexInput = document.getElementById('theme-hex-input');
     const normalized = normalizeHexColor(hexInput ? hexInput.value : settingsContext.currentColor);
@@ -2350,15 +2477,18 @@
       }
       return;
     }
-    if (!writeStoredThemeColor(normalized)) {
-      setThemeInputError('无法保存主题色：浏览器禁止了本地存储。');
+    const themeSaved = writeStoredThemeColor(normalized);
+    const modeSaved = writeStoredDarkMode(settingsContext.currentDarkMode);
+    if (!themeSaved || !modeSaved) {
+      setThemeInputError('无法保存外观设置：浏览器禁止了本地存储。');
       return;
     }
     settingsContext.currentColor = normalized;
     settingsContext.initialColor = normalized;
+    settingsContext.initialDarkMode = settingsContext.currentDarkMode;
     applyThemeColor(normalized);
     closeSettingsModal({ revert: false });
-    showToast('主题色已保存');
+    showToast('外观设置已保存');
   }
 
   // ---------------------------------------------------------------------------
@@ -2398,14 +2528,17 @@
       case 'close-settings':
         closeSettingsModal();
         break;
+      case 'toggle-dark-mode':
+        toggleDarkModePreview();
+        break;
       case 'theme-preset':
         previewThemeColor(target.dataset.themeColor, { syncHex: true });
         break;
       case 'theme-reset':
-        previewThemeColor(DEFAULT_THEME_COLOR, { syncHex: true });
+        resetAppearancePreview();
         break;
       case 'theme-save':
-        saveThemeSettings();
+        saveAppearanceSettings();
         break;
       case 'add-calendar-event':
         openCalendarAdd();
@@ -2498,6 +2631,13 @@
   }
 
   function handleStorageEvent(event) {
+    if (event.key === DARK_MODE_STORAGE_KEY) {
+      if (!settingsContext) {
+        applyStoredDarkMode();
+        applyStoredThemeColor();
+      }
+      return;
+    }
     if (event.key === THEME_STORAGE_KEY) {
       if (!settingsContext) applyStoredThemeColor();
       return;

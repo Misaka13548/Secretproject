@@ -3,12 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#e9e2d5">
   <meta name="description" content="只属于两个人的共享日程。写下你的安排，对方打开就能看到。">
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
   <title>两个人的日程</title>
+  <script>
+    try {
+      if (window.localStorage.getItem('twoschedule.darkMode.v1') === 'dark') {
+        document.documentElement.dataset.theme = 'dark';
+        const browserChrome = document.querySelector('meta[name="theme-color"]');
+        if (browserChrome) browserChrome.setAttribute('content', '#0f1411');
+      }
+    } catch (error) {
+      // Storage may be unavailable; the app will fall back to its light appearance.
+    }
+  </script>
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
   <link rel="stylesheet" href="./assets/app.css">
   <script src="./config.js" defer></script>
