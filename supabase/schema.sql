@@ -42,10 +42,12 @@ create table if not exists public.events (
   owner_id uuid not null references auth.users (id) on delete cascade,
   title text not null check (char_length(title) between 1 and 80),
   starts_at timestamptz not null,
+  ends_at timestamptz not null,
   note text not null default '' check (char_length(note) <= 300),
   level text not null default 'day' check (level in ('day', 'week', 'month')),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint events_time_range_check check (ends_at > starts_at)
 );
 
 -- 兼容之前已经执行过 v1 schema 的数据库。
@@ -61,6 +63,42 @@ begin
     alter table public.events
       add column level text not null default 'day'
         check (level in ('day', 'week', 'month'));
+  end if;
+end;
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'events'
+      and column_name = 'ends_at'
+  ) then
+    alter table public.events
+      add column ends_at timestamptz;
+  end if;
+
+  update public.events
+     set ends_at = starts_at + interval '1 hour'
+   where ends_at is null;
+
+  alter table public.events
+    alter column ends_at set not null;
+end;
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'public.events'::regclass
+      and conname = 'events_time_range_check'
+  ) then
+    alter table public.events
+      add constraint events_time_range_check check (ends_at > starts_at);
   end if;
 end;
 $$;

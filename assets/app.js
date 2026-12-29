@@ -21,6 +21,7 @@
   const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   const WEEK_ORDER = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   const EVENT_LEVEL_TEXT = { day: '日级', week: '周级', month: '月级' };
+  const EVENT_DEFAULT_DURATION_MS = 60 * 60 * 1000;
   const THEME_STORAGE_KEY = 'twoschedule.theme.v1';
   const DARK_MODE_STORAGE_KEY = 'twoschedule.darkMode.v1';
   const DEFAULT_THEME_COLOR = '#2F6B55';
@@ -256,7 +257,7 @@
     return { main: dateText, sub: `${yearPrefix}${weekday}` };
   }
 
-  function combineLocalDateTime(dateValue, timeValue) {
+  function combineLocalDateTime(dateValue, timeValue, dayOffset = 0) {
     const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue);
     const timeMatch = /^(\d{2}):(\d{2})/.exec(timeValue);
     if (!dateMatch || !timeMatch) return null;
@@ -276,7 +277,20 @@
     ) {
       return null;
     }
+    if (dayOffset) date.setDate(date.getDate() + dayOffset);
     return date.toISOString();
+  }
+
+  function normalizeEventEndsAt(startsAt, endsAt) {
+    const startMs = new Date(startsAt).getTime();
+    const endMs = endsAt ? new Date(endsAt).getTime() : Number.NaN;
+    if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+      return endsAt;
+    }
+    if (Number.isFinite(startMs)) {
+      return new Date(startMs + EVENT_DEFAULT_DURATION_MS).toISOString();
+    }
+    return endsAt || startsAt;
   }
 
   function isInviteExpired(invite) {
@@ -320,6 +334,7 @@
         event.ownerId,
         event.title,
         event.startsAt,
+        event.endsAt || '',
         event.note || '',
         event.level || 'day',
         event.updatedAt || '',
@@ -839,7 +854,11 @@
       }
       return db.events
         .filter((event) => event.pairId === pairId)
-        .map((event) => ({ ...event, level: normalizeEventLevel(event.level) }));
+        .map((event) => ({
+          ...event,
+          endsAt: normalizeEventEndsAt(event.startsAt, event.endsAt),
+          level: normalizeEventLevel(event.level),
+        }));
     }
 
     async function createEvent(pairId, input) {
@@ -856,6 +875,7 @@
         ownerId: uid,
         title: input.title,
         startsAt: input.startsAt,
+        endsAt: normalizeEventEndsAt(input.startsAt, input.endsAt),
         note: input.note || '',
         level: normalizeEventLevel(input.level),
         createdAt: now,
@@ -876,6 +896,7 @@
       if (!pair || !pair.memberIds.includes(uid)) throw makeError('NOT_A_MEMBER');
       event.title = input.title;
       event.startsAt = input.startsAt;
+      event.endsAt = normalizeEventEndsAt(input.startsAt, input.endsAt);
       event.note = input.note || '';
       event.level = normalizeEventLevel(input.level ?? event.level);
       event.updatedAt = new Date().toISOString();
@@ -963,6 +984,7 @@
       ownerId: row.owner_id,
       title: row.title,
       startsAt: row.starts_at,
+      endsAt: normalizeEventEndsAt(row.starts_at, row.ends_at),
       note: row.note || '',
       level: normalizeEventLevel(row.level),
       createdAt: row.created_at || null,
@@ -1080,7 +1102,7 @@
     async function listEvents(pairId) {
       const { data, error } = await client
         .from('events')
-        .select('id, owner_id, title, starts_at, note, level, created_at, updated_at')
+        .select('id, owner_id, title, starts_at, ends_at, note, level, created_at, updated_at')
         .eq('pair_id', pairId)
         .order('starts_at', { ascending: true });
       if (error) throw error;
@@ -1095,10 +1117,11 @@
           owner_id: userId,
           title: input.title,
           starts_at: input.startsAt,
+          ends_at: normalizeEventEndsAt(input.startsAt, input.endsAt),
           note: input.note || '',
           level: normalizeEventLevel(input.level),
         })
-        .select('id, owner_id, title, starts_at, note, level, created_at, updated_at')
+        .select('id, owner_id, title, starts_at, ends_at, note, level, created_at, updated_at')
         .single();
       if (error) throw error;
       return mapCloudEvent(data);
@@ -1110,11 +1133,12 @@
         .update({
           title: input.title,
           starts_at: input.startsAt,
+          ends_at: normalizeEventEndsAt(input.startsAt, input.endsAt),
           note: input.note || '',
           level: normalizeEventLevel(input.level),
         })
         .eq('id', eventId)
-        .select('id, owner_id, title, starts_at, note, level, created_at, updated_at')
+        .select('id, owner_id, title, starts_at, ends_at, note, level, created_at, updated_at')
         .single();
       if (error) throw error;
       return mapCloudEvent(data);
@@ -2065,17 +2089,21 @@
     const previousFocus = document.activeElement;
     const now = new Date();
     let start;
+    let end;
     if (event) {
       start = new Date(event.startsAt);
+      end = new Date(normalizeEventEndsAt(event.startsAt, event.endsAt));
     } else {
       start = new Date(now);
       start.setMinutes(0, 0, 0);
       start.setHours(start.getHours() + 1);
+      end = new Date(start.getTime() + EVENT_DEFAULT_DURATION_MS);
     }
     const title = event ? event.title : '';
     const note = event ? event.note : '';
     const dateValue = localDateInputValue(start);
-    const timeValue = localTimeInputValue(start);
+    const startTimeValue = localTimeInputValue(start);
+    const endTimeValue = localTimeInputValue(end);
     const level = normalizeEventLevel(event ? event.level : options.level);
     const levelText = EVENT_LEVEL_TEXT[level];
     const modalTitle = `${isEdit ? '编辑' : '添加'}${levelText}日程`;
@@ -2104,15 +2132,22 @@
             <label for="event-title">标题</label>
             <input id="event-title" name="title" type="text" maxlength="80" autocomplete="off" placeholder="例如：一起去看电影" value="${escapeHtml(title)}">
           </div>
-          <div class="field-row">
-            <div class="field">
-              <label for="event-date">日期</label>
-              <input id="event-date" name="date" type="date" value="${dateValue}">
+          <div class="field">
+            <label for="event-date">日期</label>
+            <input id="event-date" name="date" type="date" value="${dateValue}">
+          </div>
+          <div class="event-time-block">
+            <div class="field-row">
+              <div class="field">
+                <label for="event-start-time">开始时间</label>
+                <input id="event-start-time" name="startTime" type="time" value="${startTimeValue}">
+              </div>
+              <div class="field">
+                <label for="event-end-time">结束时间</label>
+                <input id="event-end-time" name="endTime" type="time" value="${endTimeValue}" aria-describedby="event-time-hint">
+              </div>
             </div>
-            <div class="field">
-              <label for="event-time">时间</label>
-              <input id="event-time" name="time" type="time" value="${timeValue}">
-            </div>
+            <p class="field-hint" id="event-time-hint">结束时间早于开始时间时，会算到次日。</p>
           </div>
           <div class="field">
             <label for="event-note">备注 <span class="field-optional">可选</span></label>
@@ -2155,11 +2190,13 @@
     const errorElement = document.getElementById('event-form-error');
     const titleInput = form.elements.title;
     const dateInput = form.elements.date;
-    const timeInput = form.elements.time;
+    const startTimeInput = form.elements.startTime;
+    const endTimeInput = form.elements.endTime;
     const noteInput = form.elements.note;
     const title = titleInput.value.trim();
     const date = dateInput.value;
-    const time = timeInput.value;
+    const startTime = startTimeInput.value;
+    const endTime = endTimeInput.value;
     const note = noteInput.value.trim();
 
     if (!title) {
@@ -2167,13 +2204,21 @@
       titleInput.focus();
       return;
     }
-    if (!date || !time) {
-      errorElement.textContent = '请选择日期和时间。';
-      (date ? timeInput : dateInput).focus();
+    if (!date || !startTime || !endTime) {
+      errorElement.textContent = '请选择日期、开始时间和结束时间。';
+      if (!date) dateInput.focus();
+      else if (!startTime) startTimeInput.focus();
+      else endTimeInput.focus();
       return;
     }
-    const startsAt = combineLocalDateTime(date, time);
-    if (!startsAt) {
+    if (startTime === endTime) {
+      errorElement.textContent = '结束时间不能和开始时间相同。';
+      endTimeInput.focus();
+      return;
+    }
+    const startsAt = combineLocalDateTime(date, startTime);
+    const endsAt = combineLocalDateTime(date, endTime, endTime < startTime ? 1 : 0);
+    if (!startsAt || !endsAt || new Date(endsAt).getTime() <= new Date(startsAt).getTime()) {
       errorElement.textContent = '日期或时间格式不正确。';
       return;
     }
@@ -2189,7 +2234,7 @@
     const eventId = modalContext.eventId;
 
     try {
-      const payload = { title, startsAt, note, level: modalContext.level };
+      const payload = { title, startsAt, endsAt, note, level: modalContext.level };
       const saved = wasEdit
         ? await state.backend.updateEvent(eventId, payload)
         : await state.backend.createEvent(state.pair.id, payload);

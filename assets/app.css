@@ -1690,6 +1690,19 @@ a {
   gap: 10px;
 }
 
+.event-time-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .modal-error {
   min-height: 19px;
   margin: 0;
